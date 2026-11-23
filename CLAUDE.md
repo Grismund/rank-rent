@@ -1,6 +1,6 @@
 # rank-rent
 
-AI-powered rank-and-rent SEO system. Claude runs 20 skills across eight stages to research niches, build sites, buy domains, launch them, and prepare pitch materials — while the operator holds three gates: what to build, what goes live, and who rents it.
+AI-powered rank-and-rent SEO system. Claude runs 22 skills across eight stages to research niches, build sites, buy domains, launch them, and prepare pitch materials — while the operator holds three gates: what to build, what goes live, and who rents it.
 
 ## Repo layout
 
@@ -22,12 +22,14 @@ rank-rent/
     candidates.csv                  every niche × area scored
     counties.csv                    109 high-growth US counties (8%+ pop growth since 2020)
     cities.csv                      59 high-growth US cities (population growth leaders)
-    sites.csv                       domain, registrar, renewal, number, status, client
+    sites.csv                       18-column site tracker (domain, phone, status, client, milestones)
     buyers.csv                      renters per niche and area
     links.csv                       backlink targets and status
+    matches.csv                     buyer-to-site matching with fit scores
   lib/                              shared business logic (scoring, candidates, trends, renters, deploy, indexing, wave-assignments, google-auth, weekly-review, call-router, etc.)
   scripts/                          operational scripts (dashboard, validation, enrichment, etc.)
-  tests/                            vitest unit tests (1:1 with lib/, 60 test files)
+  tests/                            vitest unit tests (1:1 with lib/, 43 test files)
+  template/tests/                   template-specific tests (17 test files)
   index.html                        generated research dashboard (repo root)
   research/
     <niche>-<area>/                 validation data, teardown per candidate
@@ -40,6 +42,9 @@ rank-rent/
   sites/<domain>/figures/*.json     sourced data files behind each chart (Phase 4)
   workers/call-router/              tracking-number Cloudflare Worker (Phase 5)
   docs/                             connectivity report, master workflow (may be stale), phase-4-build-plan.md (current build order)
+  audit_log/                        timestamped audit JSON logs
+  human-tasks/                      operator manual-task checklists
+  ideas/                            backlog ideas
 ```
 
 ## Skill conventions
@@ -193,6 +198,21 @@ Operational scripts in `scripts/`:
 | `pitch-prep.mjs` | Buyer-to-site matching and pitch material generation |
 | `weekly-review.mjs` | GSC + Twilio performance review, milestones, page proposals |
 | `route.mjs` | Call routing management (voicemail/trial/paid modes) |
+| `build-site.mjs` | Build a single site from template |
+| `build-all.mjs` | Build all 18 sites |
+| `site-build.mjs` | Site build orchestrator (called by rr-site-build) |
+| `write-content.mjs` | Generate page content from briefs |
+| `validate-content.mjs` | Validate content structure against rules |
+| `content-audit.mjs` | Audit content against reference standards |
+| `seo-audit.mjs` | Run full SEO audit on sites |
+| `check-brands.mjs` | Check brand/domain availability |
+| `check-contrast.mjs` | Verify text contrast accessibility |
+| `fix-meta-descriptions.mjs` | Fix meta description formatting |
+| `fix-phone-placeholders.mjs` | Replace [PHONE] placeholders |
+| `fix-empty-sources.mjs` | Backfill missing data sources in figures |
+| `regen-page-plans.mjs` | Regenerate page plans from packs |
+| `resolve-site.mjs` | Resolve site config conflicts |
+| `town-page-readiness.mjs` | Check town page completeness |
 
 ## API integrations
 
@@ -200,13 +220,12 @@ All keys live in `~/.config/rank-rent/.env`. **Never commit, print, or log API k
 
 | Service | Env vars | Purpose |
 |---------|----------|---------|
-| DataForSEO | `DATAFORSEO_USERNAME`, `DATAFORSEO_PASSWORD` | Keyword volumes, SERP data, Maps, backlinks |
+| DataForSEO | `DATAFORSEO_LOGIN` (or `DATAFORSEO_USERNAME`), `DATAFORSEO_PASSWORD` | Keyword volumes, SERP data, Maps, backlinks |
 | Cloudflare | `CLOUDFLARE_API_TOKEN`, `CLOUDFLARE_ACCOUNT_ID` | Domain registration, DNS, Pages, Workers |
 | Twilio | `TWILIO_ACCOUNT_SID`, `TWILIO_AUTH_TOKEN` | Local phone numbers, call routing |
-| Google | `GOOGLE_APPLICATION_CREDENTIALS` (path to JSON), `GOOGLE_CLOUD_PROJECT`, `GSC_SERVICE_ACCOUNT_EMAIL` | Search Console, Site Verification |
+| Google | `GOOGLE_APPLICATION_CREDENTIALS` (path to JSON), `GOOGLE_CLOUD_PROJECT` | Search Console, Site Verification |
 | Bing | `BING_WEBMASTER_API_KEY` | Webmaster Tools, IndexNow |
 | Resend | `RESEND_API_KEY` | Contact form emails |
-| Porkbun | `PORKBUN_API_KEY`, `PORKBUN_SECRET_API_KEY` | Backup registrar |
 
 The DataForSEO MCP server is configured in Claude Code and provides direct tool access. Other integrations use REST APIs or CLIs from within skills.
 
